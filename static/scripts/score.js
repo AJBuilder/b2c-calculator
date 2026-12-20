@@ -1,21 +1,16 @@
+// Show the score area for the given 5x5 city (rows of tile strings).
+// Called by index.js once a photo has been recognised or manual entry was chosen.
+function showScore(cityTiles){
+    // Create the City Grid View
+    fillCityTable(cityTiles);
 
-window.addEventListener("DOMContentLoaded", async () => {
-    const scored = document.getElementById("scored").value;
-
-    if(scored === "True"){
-        // Create the City Grid View
-        fillCityTable();
-
-        // Dynamic Score Updating
-        populateScore();
-        document.getElementById("factory-dropdown").addEventListener("change", populateScore);
-        ["district1-score-input", "district2-score-input", "district3-score-input"].forEach(id => {
-            document.getElementById(id).addEventListener("input", populateScore);
-        });
-
-    }
-
-});
+    // Dynamic Score Updating
+    populateScore();
+    document.getElementById("factory-dropdown").addEventListener("change", populateScore);
+    ["district1-score-input", "district2-score-input", "district3-score-input"].forEach(id => {
+        document.getElementById(id).addEventListener("input", populateScore);
+    });
+}
 
 function populateScore(){
     const cityTiles = getCityTiles();
@@ -51,9 +46,9 @@ function populateScore(){
 }
 
 // Functions to fill in the city tile grid
-function fillCityTable(){
+function fillCityTable(cityTiles){
     const cityTable = document.getElementById("city-board-tiles");
-    const cityTiles = JSON.parse(document.getElementById("city-tiles").value.replaceAll("\'", "\""));
+    cityTable.replaceChildren();
 
     for(const cityRow of cityTiles){
         cityTable.appendChild(makeTR(cityRow));
@@ -118,33 +113,33 @@ function makeTD(cityTile){
         }
 
         const tileType = td_dropdown.value; // find what the dropdown changed to
-        thirdChildImg.src = `/static/icons/${tileType}_icon.png`; // change the base image
+        thirdChildImg.src = `static/icons/${tileType}_icon.png`; // change the base image
 
         //if tileType is tavern, civic, or bridge pick options
         if(tileType === "tavern"){
             const type = await selectTavern();
-            thirdChildImg.src = `/static/icons/${tileType}_${type}_icon.png`;
+            thirdChildImg.src = `static/icons/${tileType}_${type}_icon.png`;
             firstChildHiddenID.value = `${tileType} ${type}`; // update the hidden field
         } else if(tileType === "civic"){
             // TODO: figure out civic type via civic modal
             // TODO: overlay civic bonuses
             const { bonus1, bonus2, negative } = await selectCivic();
-            thirdChildImg.src = `/static/icons/${tileType}_icon.png`;
+            thirdChildImg.src = `static/icons/${tileType}_icon.png`;
 
             const overlayImg1 = document.createElement("img");
-            overlayImg1.src = `/static/icons/${bonus1}_icon.png`;
+            overlayImg1.src = `static/icons/${bonus1}_icon.png`;
             overlayImg1.classList.add("imgOverlay");
             overlayImg1.classList.add("imgOverlay1");
             td.appendChild(overlayImg1);
 
             const overlayImg2 = document.createElement("img");
-            overlayImg2.src = `/static/icons/${bonus2}_icon.png`;
+            overlayImg2.src = `static/icons/${bonus2}_icon.png`;
             overlayImg2.classList.add("imgOverlay");
             overlayImg2.classList.add("imgOverlay2");
             td.appendChild(overlayImg2);
 
             const overlayImg3 = document.createElement("img");
-            overlayImg3.src = `/static/icons/${negative}_icon.png`;
+            overlayImg3.src = `static/icons/${negative}_icon.png`;
             overlayImg3.classList.add("imgOverlay");
             overlayImg3.classList.add("imgOverlay3");
             td.appendChild(overlayImg3);
@@ -152,7 +147,7 @@ function makeTD(cityTile){
             firstChildHiddenID.value = `${tileType} ${bonus1} ${bonus2} ${negative}`; // update the hidden field
         } else if(tileType === "bridge"){
             const type = await selectBridge();
-            thirdChildImg.src = `/static/icons/${tileType}_${type}_icon.png`
+            thirdChildImg.src = `static/icons/${tileType}_${type}_icon.png`
             firstChildHiddenID.value = `${tileType} ${type}`; // update the hidden field
         } else {
             firstChildHiddenID.value = tileType; // update the hidden field
@@ -167,39 +162,39 @@ function fillIcon(tile, td){
     tile = tile.split(" ");
     if(tile[0] === "tavern"){
         const baseImg = document.createElement("img");
-        baseImg.src = `/static/icons/${tile[0]}_${tile[1]}_icon.png`;
+        baseImg.src = `static/icons/${tile[0]}_${tile[1]}_icon.png`;
         baseImg.classList.add('baseImg');
         td.appendChild(baseImg);
     } else if(tile[0] === "civic"){
         const baseImg = document.createElement("img");
-        baseImg.src = `/static/icons/${tile[0]}_icon.png`;
+        baseImg.src = `static/icons/${tile[0]}_icon.png`;
         td.appendChild(baseImg);
 
         const overlayImg1 = document.createElement("img");
-        overlayImg1.src = `/static/icons/${tile[1]}_icon.png`;
+        overlayImg1.src = `static/icons/${tile[1]}_icon.png`;
         overlayImg1.classList.add("imgOverlay");
         overlayImg1.classList.add("imgOverlay1");
         td.appendChild(overlayImg1);
 
         const overlayImg2 = document.createElement("img");
-        overlayImg2.src = `/static/icons/${tile[2]}_icon.png`;
+        overlayImg2.src = `static/icons/${tile[2]}_icon.png`;
         overlayImg2.classList.add("imgOverlay");
         overlayImg2.classList.add("imgOverlay2");
         td.appendChild(overlayImg2);
 
         const overlayImg3 = document.createElement("img");
-        overlayImg3.src = `/static/icons/${tile[3]}_icon.png`;
+        overlayImg3.src = `static/icons/${tile[3]}_icon.png`;
         overlayImg3.classList.add("imgOverlay");
         overlayImg3.classList.add("imgOverlay3");
         td.appendChild(overlayImg3);
 
     } else if(tile[0] === "bridge"){
         const baseImg = document.createElement("img");
-        baseImg.src = `/static/icons/${tile[0]}_${tile[1]}_icon.png`;
+        baseImg.src = `static/icons/${tile[0]}_${tile[1]}_icon.png`;
         td.appendChild(baseImg);
     } else {
         const baseImg = document.createElement("img");
-        baseImg.src = `/static/icons/${tile[0]}_icon.png`;
+        baseImg.src = `static/icons/${tile[0]}_icon.png`;
         td.appendChild(baseImg);
     }
 }

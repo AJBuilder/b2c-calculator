@@ -1,0 +1,12 @@
+{
+  "name": "Between Two Cities Scorer",
+  "short_name": "B2C Scorer",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#3498db",
+  "icons": [
+    { "src": "static/icons/icons8-camera-100.png", "sizes": "100x100", "type": "image/png" }
+  ]
+}

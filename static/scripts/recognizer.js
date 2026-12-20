@@ -98,7 +98,7 @@
                     else if (event.data.type === 'error') reject(new Error(event.data.message));
                 };
                 worker.onerror = (event) => reject(new Error(event.message || 'Could not start the recognizer.'));
-                worker.postMessage({ type: 'init', opencvUrl: url, templates });
+                worker.postMessage({ type: 'init', opencvUrl: url, opencvFallbackUrl: new URL(OPENCV_URL, document.baseURI).href, templates });
             })));
         }
 

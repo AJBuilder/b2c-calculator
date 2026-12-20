@@ -3,7 +3,7 @@
  * Several of these run in parallel (see recognizer.js); each one loads its own copy of OpenCV.js.
  *
  * Messages in:
- *   {type: 'init', opencvUrl, templates}        Load OpenCV.js and keep the decoded templates.
+ *   {type: 'init', opencvUrl, opencvFallbackUrl, templates}  Load OpenCV.js and keep the decoded templates.
  *   {type: 'orient', id, photo}                 Stage 1 -> {type: 'oriented', id, oriented}
  *   {type: 'match', id, oriented, tileName}     Stage 2 -> {type: 'matched', id, tileName, candidates}
  *   {type: 'assemble', id, oriented, candidates}Stage 3 -> {type: 'result', id, grid}
@@ -19,8 +19,14 @@ let templates = null;
 let matcher = null; // Tile matcher for the city currently being processed.
 let matcherCity = null;
 
-async function loadOpenCv(url) {
-    importScripts(url);
+async function loadOpenCv(url, fallbackUrl) {
+    try {
+        importScripts(url);
+    } catch (e) {
+        // Some hosts' security policies refuse blob: scripts; load the file directly instead.
+        if (!fallbackUrl || fallbackUrl === url) throw e;
+        importScripts(fallbackUrl);
+    }
     let cv = self.cv;
     if (cv instanceof Promise || (cv && typeof cv.then === 'function' && !cv.Mat)) {
         cv = await cv;
@@ -35,7 +41,7 @@ self.onmessage = async (event) => {
     try {
         if (msg.type === 'init') {
             templates = msg.templates;
-            cvPromise = loadOpenCv(msg.opencvUrl);
+            cvPromise = loadOpenCv(msg.opencvUrl, msg.opencvFallbackUrl);
             await cvPromise;
             self.postMessage({ type: 'ready' });
             return;

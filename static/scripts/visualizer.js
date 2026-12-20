@@ -75,6 +75,7 @@
                 this.canvas.hidden = false;
             } else if (event.type === 'city') {
                 this.box = event.box;
+                this.matches = event.matches || [];
                 this.city = imageDataToCanvas(event.oriented);
                 this.sizes = window.CityRecognition.citySizes(event.oriented);
                 this.stage = 'city';
@@ -130,6 +131,14 @@
                     this.box.forEach(([x, y], i) => (i ? ctx.lineTo(x * s, y * s) : ctx.moveTo(x * s, y * s)));
                     ctx.closePath();
                     ctx.stroke();
+                    // The tile borders the grid was fitted to.
+                    ctx.fillStyle = '#f5b800';
+                    const r = Math.max(4, canvas.width / 80);
+                    for (const [x, y] of this.matches) {
+                        ctx.beginPath();
+                        ctx.arc(x * s, y * s, r, 0, 2 * Math.PI);
+                        ctx.fill();
+                    }
                     ctx.restore();
                 }
                 return;

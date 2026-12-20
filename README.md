@@ -15,8 +15,10 @@ npm test      # runs the recognizer under Node on images/city1.png
 The tile template images are stored in Git LFS (`git lfs pull`).
 
 ## How it works
-- `static/scripts/recognition.js` finds the city, template-matches every tile type and the landscape,
-  clusters the matches and assembles the 5x5 grid (a port of the original Python/OpenCV code).
+- `static/scripts/recognition.js` finds the city grid by searching for the stone border all tiles share
+  (`images/tile_frame.png`, rebuilt with `node tools/make-frame-template.js`) and fitting a 5x5 lattice to
+  the matches, straightens it, then template-matches every tile type and the landscape, clusters the
+  matches and assembles the grid (the tile matching is a port of the original Python/OpenCV code).
 - `static/scripts/recognizer.js` decodes the images and splits the work over a pool of
   `recognition-worker.js` Web Workers, reporting progress.
 - `static/scripts/score.js` scores the grid; tiles can be corrected by hand.

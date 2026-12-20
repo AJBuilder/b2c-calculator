@@ -42,6 +42,17 @@ const EXPECTED = {
     const templates = {};
     for (const [name, rel] of Object.entries(templatePaths())) templates[name] = decode(path.join(ROOT, rel));
 
+    // The sample photo rotated, to check the grid is found and straightened at an angle.
+    const rotate = (image, degrees) => {
+        const src = cv.matFromImageData(image), dst = new cv.Mat();
+        // Shrunk so the rotated city stays inside the photo.
+        const M = cv.getRotationMatrix2D(new cv.Point(src.cols / 2, src.rows / 2), degrees, 0.7);
+        cv.warpAffine(src, dst, M, new cv.Size(src.cols, src.rows), cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar(60, 60, 60, 255));
+        const out = { width: dst.cols, height: dst.rows, data: new Uint8ClampedArray(dst.data) };
+        [src, dst, M].forEach(m => m.delete());
+        return out;
+    };
+
     const files = process.argv.slice(2);
     const targets = files.length ? files : Object.keys(EXPECTED);
     for (const file of targets) {
@@ -53,6 +64,13 @@ const EXPECTED = {
         if (EXPECTED[file]) {
             assert.deepStrictEqual(grid, EXPECTED[file]);
             console.log('  matches expected grid');
+        }
+    }
+    if (!files.length) {
+        for (const degrees of [20, -30]) {
+            const grid = processCityImage(cv, rotate(decode(path.join(ROOT, 'images/city1.png')), degrees), templates);
+            assert.deepStrictEqual(grid, EXPECTED['images/city1.png'], `rotated ${degrees}°: ${JSON.stringify(grid)}`);
+            console.log(`images/city1.png rotated ${degrees}°: matches expected grid`);
         }
     }
 })().catch(err => { console.error(err); process.exit(1); });

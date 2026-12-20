@@ -91,6 +91,7 @@
         for (const name of CIVIC_TILES) paths[name] = `images/tile_images/civics/${name}.png`;
         for (const name of TAVERN_TILES) paths[name] = `images/tile_images/taverns/${name}.png`;
         for (const name of Object.keys(LANDSCAPES)) paths[`landscape_${name}`] = `images/landscapes/${name}.png`;
+        paths.tile_frame = 'images/tile_frame.png';
         return paths;
     }
 
@@ -180,13 +181,17 @@
     }
 
     /** Sizes derived from the oriented city (500 px wide). */
+    const ORIENTED_TILE = 100;   // Tile size in the straightened city.
+    const ORIENTED_MARGIN = 0.25; // Extra tile fractions kept around the grid, so slightly out-of-line tiles aren't clipped.
+    const ORIENTED_SIZE = Math.round(ORIENTED_TILE * (5 + 2 * ORIENTED_MARGIN));
+
+    /** Sizes in the straightened city: 5x5 tiles plus a margin all round. */
     function citySizes(oriented) {
-        // A tile is about 1/5 of the width/height of the city.
-        const tileSize = Math.trunc((oriented.height + oriented.width) / 2 / 5);
+        const tileSize = Math.round((oriented.height + oriented.width) / 2 / (5 + 2 * ORIENTED_MARGIN));
         return {
             tileSize,
             tileTemplateSize: Math.trunc(tileSize * 0.85), // The template has no border.
-            landscapeSize: Math.trunc((oriented.height + oriented.width) / 2 * 3 / 5),
+            landscapeSize: tileSize * 3,
         };
     }
 
@@ -198,75 +203,259 @@
     for (const t of GENERIC_TILES) TILE_THRESHOLDS[t] = 0.8;
     for (const t of CIVIC_TILES) TILE_THRESHOLDS[t] = 0.60;
 
+    // Grid search settings (on the photo shrunk to SEARCH_WIDTH pixels wide).
+    const SEARCH_WIDTH = 400;
+    const SEARCH_MIN_TILE = 1 / 12;  // Smallest tile searched for, as a fraction of the photo width.
+    const SEARCH_MAX_TILE = 1 / 3;   // Largest.
+    const SEARCH_SCALE_STEP = 1.07;
+    const SEARCH_ANGLES = [0, 15, -15, 30, -30]; // Degrees; tried in order until a strong grid is found.
+    const STRAIGHT_ENOUGH = 3;       // Degrees of tilt left before the search is redone straightened.
+    const FRAME_BORDER = 0.12;       // Fraction of tile_frame.png, from each edge, that is border.
+    const PEAK_THRESHOLD = 0.25;     // Weakest border match kept.
+    const MAX_PEAKS = 40;
+    const MIN_GRID_TILES = 6;        // Bordered tiles needed to trust a grid.
+    const STRONG_GRID_TILES = 15;    // Bordered tiles that make a grid certain enough to stop searching angles.
+
+    /** Strongest non-overlapping matches in a matchTemplate result: [[cx, cy, score]] (centres). */
+    function findPeaks(cv, result, size) {
+        const r = result.clone();
+        const peaks = [];
+        try {
+            for (let k = 0; k < MAX_PEAKS; k++) {
+                const { maxVal, maxLoc } = cv.minMaxLoc(r);
+                if (!(maxVal > PEAK_THRESHOLD) || !isFinite(maxVal)) break;
+                peaks.push([maxLoc.x + size / 2, maxLoc.y + size / 2, maxVal]);
+                const half = size * 0.6;
+                cv.rectangle(r, new cv.Point(maxLoc.x - half, maxLoc.y - half), new cv.Point(maxLoc.x + half, maxLoc.y + half),
+                    new cv.Scalar(-1), -1);
+            }
+        } finally {
+            r.delete();
+        }
+        return peaks;
+    }
+
+    /** Peaks that have another peak about one tile away, i.e. that sit in a grid. */
+    function latticeNeighbours(peaks, size) {
+        return peaks.map(p => peaks.filter(q => {
+            const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+            return d > 0.8 * size && d < 1.3 * size;
+        }));
+    }
+
     /**
-     * Stage 1: find the city in the photo and warp it upright, 500 px wide.
-     * @returns {oriented, box}: ImageData-like RGBA image of the oriented city, and the city's
-     *          four corners [[x, y], ...] in the photo.
+     * Fit a 5x5 grid to border matches: its angle and tile pitch from neighbouring matches, then the
+     * 5x5 window that holds the most matches. Landscapes have no border, so their squares are filled
+     * in by the grid. Returns null if the matches do not form a grid.
      */
-    function orientCity(cv, photo, onProgress) {
+    function fitGrid(peaks, size) {
+        const neighbours = latticeNeighbours(peaks, size);
+        const inliers = peaks.filter((p, i) => neighbours[i].length > 0);
+        if (inliers.length < MIN_GRID_TILES) return null;
+
+        // Angle: directions between neighbours, folded to one quarter turn (averaged on a circle at 4x).
+        let sx = 0, sy = 0;
+        const distances = [];
+        peaks.forEach((p, i) => {
+            for (const q of neighbours[i]) {
+                const a = Math.atan2(q[1] - p[1], q[0] - p[0]) * 4;
+                sx += Math.cos(a);
+                sy += Math.sin(a);
+                distances.push(Math.hypot(q[0] - p[0], q[1] - p[1]));
+            }
+        });
+        const angle = Math.atan2(sy, sx) / 4;
+        distances.sort((a, b) => a - b);
+        const pitch = distances[Math.floor(distances.length / 2)];
+
+        // Grid coordinates of each match, and the sub-tile offset of the grid (averaged on a circle).
+        const cos = Math.cos(angle), sin = Math.sin(angle);
+        const uv = inliers.map(([x, y, score]) => [(x * cos + y * sin) / pitch, (-x * sin + y * cos) / pitch, score]);
+        const offset = (k) => {
+            let cx = 0, cy = 0;
+            for (const p of uv) {
+                cx += Math.cos(p[k] * 2 * Math.PI) * p[2];
+                cy += Math.sin(p[k] * 2 * Math.PI) * p[2];
+            }
+            return Math.atan2(cy, cx) / (2 * Math.PI);
+        };
+        const ou = offset(0), ov = offset(1);
+        // Grid square of each match, keeping only the strongest match in each square.
+        const strongest = new Map();
+        inliers.forEach((p, i) => {
+            const cell = [Math.round(uv[i][0] - ou), Math.round(uv[i][1] - ov), p[2]];
+            const key = `${cell[0]},${cell[1]}`;
+            if (!strongest.has(key) || strongest.get(key).cell[2] < p[2]) strongest.set(key, { cell, p });
+        });
+        const cells = [...strongest.values()].map(e => e.cell);
+        const points = [...strongest.values()].map(e => e.p);
+
+        // The 5x5 window with the most (and strongest) matches.
+        const best = (k) => {
+            const values = cells.map(c => c[k]);
+            let bestStart = 0, bestScore = -1;
+            for (let start = Math.min(...values) - 4; start <= Math.max(...values); start++) {
+                // Squared, so a few strong borders outweigh many weak look-alikes outside the city.
+                const score = cells.reduce((sum, c) => sum + (c[k] >= start && c[k] < start + 5 ? c[2] * c[2] : 0), 0);
+                if (score > bestScore) { bestScore = score; bestStart = start; }
+            }
+            return bestStart;
+        };
+        const i0 = best(0), j0 = best(1);
+        const inWindow = cells.map(c => c[0] >= i0 && c[0] < i0 + 5 && c[1] >= j0 && c[1] < j0 + 5);
+        const tiles = inWindow.filter(Boolean).length;
+        if (tiles < MIN_GRID_TILES) return null;
+        const quality = cells.reduce((sum, c, i) => sum + (inWindow[i] ? c[2] : 0), 0);
+
+        // Refine: least-squares fit of match centre = origin + i * colStep + j * rowStep over the
+        // matches in the window, which also absorbs slight skew from the camera angle.
+        const used = points.filter((p, i) => inWindow[i]);
+        const idx = cells.filter((c, i) => inWindow[i]);
+        const solve = (values) => {
+            // Normal equations for [1, i, j] weighted by match score.
+            const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], r = [0, 0, 0];
+            idx.forEach(([i, j, w], k) => {
+                const row = [1, i, j];
+                for (let a = 0; a < 3; a++) {
+                    r[a] += w * row[a] * values[k];
+                    for (let b = 0; b < 3; b++) A[a][b] += w * row[a] * row[b];
+                }
+            });
+            const det3 = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+                - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+            const d = det3(A);
+            if (Math.abs(d) < 1e-9) return null;
+            return [0, 1, 2].map(c => det3(A.map((row, k) => row.map((v, m) => (m === c ? r[k] : v)))) / d);
+        };
+        const fx = solve(used.map(p => p[0])), fy = solve(used.map(p => p[1]));
+        let toXY;
+        if (fx && fy) {
+            // (u, v) in grid units from the window's top-left tile centre.
+            toXY = (u, v) => [fx[0] + fx[1] * u + fx[2] * v, fy[0] + fy[1] * u + fy[2] * v];
+        } else {
+            toXY = (u, v) => [((u + ou) * cos - (v + ov) * sin) * pitch, ((u + ou) * sin + (v + ov) * cos) * pitch];
+        }
+        const u0 = i0 - 0.5, u1 = i0 + 4.5, v0 = j0 - 0.5, v1 = j0 + 4.5;
+        return {
+            // Bottom-left, top-left, top-right, bottom-right (the order the warp expects).
+            corners: [toXY(u0, v1), toXY(u0, v0), toXY(u1, v0), toXY(u1, v1)],
+            matches: used.map(([x, y]) => [x, y]),
+            tiles,
+            quality,
+            angle: angle * 180 / Math.PI,
+            pitch,
+        };
+    }
+
+    /**
+     * Find the 5x5 city grid in a grayscale image by searching for the stone border all tiles share,
+     * over a range of tile sizes and a few angles.
+     */
+    function findGrid(cv, h, gray, frameTemplate, progress) {
+        const rgba = h.track(cv.matFromImageData(frameTemplate));
+        const frameGray = h.mat();
+        cv.cvtColor(rgba, frameGray, cv.COLOR_RGBA2GRAY);
+        // Compare only the border band; the middle is each tile's own art.
+        const frameMask = h.track(new cv.Mat(frameGray.rows, frameGray.cols, cv.CV_8UC1, new cv.Scalar(255)));
+        const band = Math.round(frameGray.cols * FRAME_BORDER);
+        cv.rectangle(frameMask, new cv.Point(band, band), new cv.Point(frameGray.cols - 1 - band, frameGray.rows - 1 - band),
+            new cv.Scalar(0), -1);
+
+        const sizes = [];
+        for (let s = gray.cols * SEARCH_MIN_TILE; s <= gray.cols * SEARCH_MAX_TILE; s *= SEARCH_SCALE_STEP) sizes.push(Math.round(s));
+        const templates = sizes.map(size => {
+            const t = h.mat(), m = h.mat();
+            cv.resize(frameGray, t, new cv.Size(size, size), 0, 0, cv.INTER_AREA);
+            cv.resize(frameMask, m, new cv.Size(size, size), 0, 0, cv.INTER_NEAREST);
+            return [size, t, m];
+        });
+
+        const centre = new cv.Point(gray.cols / 2, gray.rows / 2);
+        const rotated = h.mat();
+        const result = h.mat();
+        // Search with the photo rotated by `degrees` (the template stays square) and fit a grid.
+        const searchAt = (degrees) => {
+            let image = gray;
+            const M = h.track(cv.getRotationMatrix2D(centre, degrees, 1));
+            if (degrees) {
+                cv.warpAffine(gray, rotated, M, new cv.Size(gray.cols, gray.rows), cv.INTER_LINEAR, cv.BORDER_REPLICATE);
+                image = rotated;
+            }
+            // Pick the tile size whose matches best form a grid.
+            let best = null;
+            for (const [size, t, m] of templates) {
+                if (image.rows < size || image.cols < size) continue;
+                cv.matchTemplate(image, t, result, cv.TM_CCOEFF_NORMED, m);
+                // Flat areas (e.g. blown-out highlights) give NaN or infinity; they are not matches.
+                const scores = result.data32F;
+                for (let i = 0; i < scores.length; i++) if (!(scores[i] <= 1)) scores[i] = 0;
+                const peaks = findPeaks(cv, result, size);
+                const support = latticeNeighbours(peaks, size)
+                    .reduce((sum, n, i) => sum + peaks[i][2] * Math.min(n.length, 4), 0);
+                if (!best || support > best.support) best = { size, peaks, support };
+            }
+            if (!best) return null;
+            // Undo the rotation: M maps original -> rotated, so apply its inverse.
+            const a = M.data64F;
+            const det = a[0] * a[4] - a[1] * a[3];
+            const inv = (x, y) => {
+                const dx = x - a[2], dy = y - a[5];
+                return [(a[4] * dx - a[1] * dy) / det, (-a[3] * dx + a[0] * dy) / det];
+            };
+            return fitGrid(best.peaks.map(([x, y, score]) => [...inv(x, y), score]), best.size);
+        };
+        const better = (a, b) => (!b || (a && a.quality > b.quality) ? a : b);
+
+        // Coarse angles until a strong grid turns up (keeping the best weak one found).
+        let grid = null, searched = 0;
+        for (const [n, degrees] of SEARCH_ANGLES.entries()) {
+            progress(n / (SEARCH_ANGLES.length + 2), degrees ? `Finding the city grid (trying ${degrees}°)...` : 'Finding the city grid...');
+            const found = searchAt(degrees);
+            if (better(found, grid) === found && found) { grid = found; searched = degrees; }
+            if (grid && grid.tiles >= STRONG_GRID_TILES) break;
+        }
+        // A tilted grid matches the square template less well: search again with the photo
+        // straightened by the angle the fit found, until the angle settles.
+        for (let k = 0; grid && k < 3 && Math.abs(grid.angle - searched) > STRAIGHT_ENOUGH; k++) {
+            progress((SEARCH_ANGLES.length + k / 3) / (SEARCH_ANGLES.length + 2), `Finding the city grid (straightening ${Math.round(grid.angle)}°)...`);
+            searched = grid.angle;
+            grid = better(searchAt(searched), grid);
+        }
+        return grid;
+    }
+
+    /**
+     * Stage 1: find the city's 5x5 grid in the photo and warp it upright.
+     * @param templates  Needs templates.tile_frame (see templatePaths()).
+     * @returns {oriented, box, matches}: ImageData-like RGBA image of the straightened city
+     *          (ORIENTED_SIZE square, the grid plus a margin), the grid's four corners [[x, y], ...] in the photo, and the
+     *          centres of the tile borders that were found, in the photo.
+     */
+    function orientCity(cv, photo, templates, onProgress) {
         const progress = onProgress || (() => {});
         return withMats(cv, (h) => {
             progress(0.1, 'Reading image...');
             const image = h.loadRGB(photo);
 
-            progress(0.2, 'Formatting input image...');
-            const smallImage = h.resizeWidth(image, 500);
-
-            // Find the entire city grid as the biggest contoured area.
+            progress(0.2, 'Finding the city grid...');
+            const small = h.resizeWidth(image, SEARCH_WIDTH);
             const gray = h.mat();
-            cv.cvtColor(smallImage, gray, cv.COLOR_RGB2GRAY);
-            const blur = h.mat();
-            cv.GaussianBlur(gray, blur, new cv.Size(51, 51), 3);
-            const thresh = h.mat();
-            cv.adaptiveThreshold(blur, thresh, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY, 23, 0);
+            cv.cvtColor(small, gray, cv.COLOR_RGB2GRAY);
+            const grid = findGrid(cv, h, gray, templates.tile_frame, (r, m) => progress(0.2 + r * 0.7, m));
+            if (!grid) throw new Error('Could not find the city in the photo.');
 
-            progress(0.3, 'Finding entire city...');
-            const contours = h.track(new cv.MatVector());
-            const hierarchy = h.mat();
-            cv.findContours(thresh, contours, hierarchy, cv.RETR_TREE, cv.CHAIN_APPROX_SIMPLE);
-
-            let maxArea = 0;
-            let cityContourIdx = -1;
-            for (let i = 0; i < contours.size(); i++) {
-                const cont = contours.get(i);
-                const area = cv.contourArea(cont);
-                cont.delete();
-                if (area > 1000 && area > maxArea) {
-                    maxArea = area;
-                    cityContourIdx = i;
-                }
-            }
-            if (cityContourIdx === -1) throw new Error('Could not find the city in the photo.');
-
-            const cityContour = contours.get(cityContourIdx);
-            const rect = cv.minAreaRect(cityContour);
-            cityContour.delete();
-            // Note: (rows, cols) scale applied to (x, y) exactly as the Python version did.
-            const scalar = [image.rows / smallImage.rows, image.cols / smallImage.cols];
-            rect.center = { x: rect.center.x * scalar[0], y: rect.center.y * scalar[1] };
-            rect.size = { width: rect.size.width * scalar[0], height: rect.size.height * scalar[1] };
-            let box = cv.RotatedRect.points(rect).map(p => [Math.trunc(p.x), Math.trunc(p.y)]);
-
-            // Warp the city upright so up/down is Y and left/right is X.
-            progress(0.4, 'Reorienting city...');
-            if (rect.angle > 45) {
-                box = [box[3], box[0], box[1], box[2]]; // np.roll(box, 1, 0)
-            }
-            const width = Math.trunc(rect.size.width);
-            const height = Math.trunc(rect.size.height);
-            if (width < 5 || height < 5) throw new Error('Could not find the city in the photo.');
-
+            // Back to photo coordinates, then straighten.
+            progress(0.9, 'Straightening the city...');
+            const scale = image.cols / small.cols;
+            const box = grid.corners.map(([x, y]) => [x * scale, y * scale]);
+            const matches = grid.matches.map(([x, y]) => [x * scale, y * scale]);
+            const lo = ORIENTED_MARGIN * ORIENTED_TILE, hi = ORIENTED_SIZE - 1 - lo;
             const startPts = h.track(cv.matFromArray(4, 1, cv.CV_32FC2, box.flat()));
-            const endPts = h.track(cv.matFromArray(4, 1, cv.CV_32FC2, [
-                0, height - 1,
-                0, 0,
-                width - 1, 0,
-                width - 1, height - 1,
-            ]));
+            const endPts = h.track(cv.matFromArray(4, 1, cv.CV_32FC2, [lo, hi, lo, lo, hi, lo, hi, hi]));
             const M = h.track(cv.getPerspectiveTransform(startPts, endPts));
             const warped = h.mat();
-            cv.warpPerspective(image, warped, M, new cv.Size(width, height));
-            return { oriented: toImageData(cv, h.resizeWidth(warped, 500)), box };
+            cv.warpPerspective(image, warped, M, new cv.Size(ORIENTED_SIZE, ORIENTED_SIZE), cv.INTER_AREA, cv.BORDER_REPLICATE);
+            return { oriented: toImageData(cv, warped), box, matches };
         });
     }
 
@@ -422,8 +611,8 @@
                         for (const [scale, level] of pyramid) {
                             const scaledTileSize = Math.trunc(tileSize * scale);
                             const scaledHalf = Math.trunc(scaledTileSize / 2);
-                            const sx = Math.trunc(ix * scaledTileSize + scaledHalf);
-                            const sy = Math.trunc(iy * scaledTileSize + scaledHalf);
+                            const sx = Math.trunc((originX + ix * tileSize) * scale + scaledHalf);
+                            const sy = Math.trunc((originY + iy * tileSize) * scale + scaledHalf);
                             // Same bounds as the Python slicing (including its rows/cols mix-up).
                             const y0 = Math.max(0, sy - scaledHalf);
                             const y1 = Math.min(level.rows, level.cols, sy + scaledHalf);
@@ -471,7 +660,7 @@
      */
     function processCityImage(cv, photo, templates, onProgress) {
         const progress = onProgress || (() => {});
-        const { oriented } = orientCity(cv, photo, (r, m) => progress(r * 0.5, m));
+        const { oriented } = orientCity(cv, photo, templates, (r, m) => progress(r * 0.5, m));
         const matcher = createTileMatcher(cv, oriented);
         const candidates = [];
         try {

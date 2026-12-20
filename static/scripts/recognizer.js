@@ -126,7 +126,7 @@
          * @param file        Image File/Blob.
          * @param onProgress  callback(ratio 0..1, message)
          * @param onStep      Optional callback(step) for showing the work as it happens; step is one of
-         *                    {type: 'photo', photo}, {type: 'city', box, oriented},
+         *                    {type: 'photo', photo}, {type: 'city', box, matches, oriented},
          *                    {type: 'matches', tileName, candidates}, {type: 'done', layout}.
          * @returns {grid, oriented, layout}: the 5x5 grid of tile strings for score.js, the straightened
          *          city image, and where the grid lies in it (see CityRecognition.assembleCity).
@@ -144,9 +144,9 @@
 
             // Stage 1: find and straighten the city.
             const [first] = this.workers;
-            const { oriented, box } = await this._call(first, { type: 'orient', id, photo }, 'oriented',
+            const { oriented, box, matches } = await this._call(first, { type: 'orient', id, photo }, 'oriented',
                 (ratio, message) => progress(0.02 + ratio * 0.13, message));
-            step({ type: 'city', box, oriented });
+            step({ type: 'city', box, matches, oriented });
 
             // Stage 2: match every tile type, spread over the worker pool.
             const names = CityRecognition.FIRST_PASS;

@@ -198,6 +198,14 @@
     font-family: sans-serif;
 }
 
+#loader-canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 55vh;
+    margin: 0 auto 12px;
+    border-radius: 6px;
+}
+
 #loader-message {
     margin: 0 0 12px;
     font-size: 16px;

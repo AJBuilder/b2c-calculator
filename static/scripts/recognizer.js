@@ -4,7 +4,7 @@
  *
  *   const recognizer = new Recognizer();
  *   recognizer.start();                       // Call early: loads OpenCV.js in the background.
- *   const grid = await recognizer.recognize(file, (ratio, message) => { ... });
+ *   const { grid, oriented, layout } = await recognizer.recognize(file, onProgress, onStep);
  */
 /* global CityRecognition */
 (function () {
@@ -125,21 +125,28 @@
          * Recognise a photo of a city.
          * @param file        Image File/Blob.
          * @param onProgress  callback(ratio 0..1, message)
-         * @returns 5x5 grid of tile strings for score.js.
+         * @param onStep      Optional callback(step) for showing the work as it happens; step is one of
+         *                    {type: 'photo', photo}, {type: 'city', box, oriented},
+         *                    {type: 'matches', tileName, candidates}, {type: 'done', layout}.
+         * @returns {grid, oriented, layout}: the 5x5 grid of tile strings for score.js, the straightened
+         *          city image, and where the grid lies in it (see CityRecognition.assembleCity).
          */
-        async recognize(file, onProgress) {
+        async recognize(file, onProgress, onStep) {
             const progress = onProgress || (() => {});
+            const step = (data) => { try { if (onStep) onStep(data); } catch (e) { console.error(e); } };
             progress(0, 'Loading recognizer...');
             await this.start();
             const id = this.nextId++;
 
             progress(0.02, 'Reading image...');
             const photo = await decodeImage(file, MAX_PHOTO_SIDE);
+            step({ type: 'photo', photo });
 
             // Stage 1: find and straighten the city.
             const [first] = this.workers;
-            const { oriented } = await this._call(first, { type: 'orient', id, photo }, 'oriented',
+            const { oriented, box } = await this._call(first, { type: 'orient', id, photo }, 'oriented',
                 (ratio, message) => progress(0.02 + ratio * 0.13, message));
+            step({ type: 'city', box, oriented });
 
             // Stage 2: match every tile type, spread over the worker pool.
             const names = CityRecognition.FIRST_PASS;
@@ -152,6 +159,7 @@
                     const index = next++;
                     const reply = await this._call(worker, { type: 'match', id, oriented, tileName: names[index] }, 'matched');
                     results[index] = reply.candidates;
+                    step({ type: 'matches', tileName: names[index], candidates: reply.candidates });
                     done++;
                     progress(0.15 + 0.7 * (done / names.length), `Identifying tiles (${done}/${names.length})...`);
                 }
@@ -159,9 +167,10 @@
             for (const worker of this.workers) worker.postMessage({ type: 'release' });
 
             // Stage 3: landscape, grid and taverns.
-            const { grid } = await this._call(first, { type: 'assemble', id, oriented, candidates: results.flat() }, 'result',
+            const { grid, layout } = await this._call(first, { type: 'assemble', id, oriented, candidates: results.flat() }, 'result',
                 (ratio, message) => progress(0.85 + ratio * 0.15, message));
-            return grid;
+            step({ type: 'done', layout });
+            return { grid, oriented, layout };
         }
     }
 

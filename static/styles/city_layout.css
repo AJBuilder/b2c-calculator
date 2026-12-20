@@ -92,3 +92,45 @@
     z-index: 2;
 }
 /* ------------------------------------------------------------------------------------------- */
+/* The score screen after a photo: the city photo behind the grid, with small tile icons on top. */
+#city-board-tiles.with-photo {
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+}
+
+#city-board-tiles.with-photo td {
+    border: 2px solid rgba(255, 255, 255, 0.7);
+    vertical-align: top;
+}
+
+#city-board-tiles.with-photo td > img:not(.imgOverlay) {
+    position: absolute;
+    top: 5%;
+    left: 5%;
+    width: 42%;
+    height: auto;
+    padding: 4%;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    z-index: 1;
+}
+
+#city-board-tiles.with-photo .imgOverlay {
+    top: auto;
+    bottom: 5%;
+    right: auto;
+    width: 24%;
+    height: auto;
+    border-radius: 3px;
+    background-color: rgba(255, 255, 255, 0.9);
+}
+
+#city-board-tiles.with-photo .imgOverlay1 { left: 5%; }
+#city-board-tiles.with-photo .imgOverlay2 { left: 38%; }
+#city-board-tiles.with-photo .imgOverlay3 { left: 71%; }
+
+/* Landscape squares need no badge over the photo. */
+#city-board-tiles.with-photo td > img[src$="empty_icon.png"] {
+    display: none;
+}

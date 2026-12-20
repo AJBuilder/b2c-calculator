@@ -14,6 +14,7 @@
     <meta name="theme-color" content="#3498db">
     <script src="static/scripts/recognition.js" defer></script>
     <script src="static/scripts/recognizer.js" defer></script>
+    <script src="static/scripts/visualizer.js" defer></script>
     <script src="static/scripts/score.js" defer></script>
     <script src="static/scripts/index.js" defer></script>
 
@@ -24,6 +25,7 @@
 
         <div id="loader-background">
             <div id="loader" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <canvas id="loader-canvas" hidden></canvas>
                 <p id="loader-message">Loading...</p>
                 <div id="loader-track"><div id="loader-bar"></div></div>
                 <p id="loader-percent">0%</p>

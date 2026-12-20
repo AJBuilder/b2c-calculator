@@ -4,9 +4,9 @@
  *
  * Messages in:
  *   {type: 'init', opencvUrl, opencvFallbackUrl, templates}  Load OpenCV.js and keep the decoded templates.
- *   {type: 'orient', id, photo}                 Stage 1 -> {type: 'oriented', id, oriented}
+ *   {type: 'orient', id, photo}                 Stage 1 -> {type: 'oriented', id, oriented, box}
  *   {type: 'match', id, oriented, tileName}     Stage 2 -> {type: 'matched', id, tileName, candidates}
- *   {type: 'assemble', id, oriented, candidates}Stage 3 -> {type: 'result', id, grid}
+ *   {type: 'assemble', id, oriented, candidates}Stage 3 -> {type: 'result', id, grid, layout}
  *   {type: 'release'}                           Free the cached tile matcher.
  * Messages out also include {type: 'ready'}, {type: 'progress', id, ratio, message}
  * and {type: 'error', id, message}.
@@ -49,10 +49,10 @@ self.onmessage = async (event) => {
 
         const cv = await cvPromise;
         if (msg.type === 'orient') {
-            const oriented = CityRecognition.orientCity(cv, msg.photo, (ratio, message) => {
+            const { oriented, box } = CityRecognition.orientCity(cv, msg.photo, (ratio, message) => {
                 self.postMessage({ type: 'progress', id: msg.id, ratio, message });
             });
-            self.postMessage({ type: 'oriented', id: msg.id, oriented }, [oriented.data.buffer]);
+            self.postMessage({ type: 'oriented', id: msg.id, oriented, box }, [oriented.data.buffer]);
         } else if (msg.type === 'match') {
             if (matcherCity !== msg.id) {
                 if (matcher) matcher.delete();
@@ -68,10 +68,10 @@ self.onmessage = async (event) => {
                 matcherCity = null;
             }
             if (msg.type === 'release') return;
-            const grid = CityRecognition.assembleCity(cv, msg.oriented, templates, msg.candidates, (ratio, message) => {
+            const { grid, layout } = CityRecognition.assembleCity(cv, msg.oriented, templates, msg.candidates, (ratio, message) => {
                 self.postMessage({ type: 'progress', id: msg.id, ratio, message });
             });
-            self.postMessage({ type: 'result', id: msg.id, grid });
+            self.postMessage({ type: 'result', id: msg.id, grid, layout });
         }
     } catch (err) {
         // OpenCV.js can throw raw numbers (C++ exception pointers); give those a readable message.

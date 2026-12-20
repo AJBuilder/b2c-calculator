@@ -200,7 +200,8 @@
 
     /**
      * Stage 1: find the city in the photo and warp it upright, 500 px wide.
-     * @returns ImageData-like RGBA image of the oriented city.
+     * @returns {oriented, box}: ImageData-like RGBA image of the oriented city, and the city's
+     *          four corners [[x, y], ...] in the photo.
      */
     function orientCity(cv, photo, onProgress) {
         const progress = onProgress || (() => {});
@@ -265,7 +266,7 @@
             const M = h.track(cv.getPerspectiveTransform(startPts, endPts));
             const warped = h.mat();
             cv.warpPerspective(image, warped, M, new cv.Size(width, height));
-            return toImageData(cv, h.resizeWidth(warped, 500));
+            return { oriented: toImageData(cv, h.resizeWidth(warped, 500)), box };
         });
     }
 
@@ -334,7 +335,9 @@
      * Stage 3: match the landscape, cluster all candidates onto a grid and identify the
      * specific taverns.
      * @param tileCandidates  Output of match() for each of FIRST_PASS, concatenated in order.
-     * @returns 5x5 array (rows of columns) of tile strings as score.js expects.
+     * @returns {grid, layout}: the 5x5 array (rows of columns) of tile strings as score.js expects,
+     *          and where the grid lies in the oriented image: {originX, originY, tileSize, tiles: [{x, y, name}]}
+     *          (tile centres and their final names).
      */
     function assembleCity(cv, oriented, templates, tileCandidates, onProgress) {
         const progress = onProgress || (() => {});
@@ -447,8 +450,13 @@
                 const [x, y] = key.split(',').map(Number);
                 if (x < 5 && y < 5) cityTiles[y][x] = TILE_LOOKUP[name] || 'error';
             }
+            const tiles = [];
+            for (const [key, name] of grid) {
+                const [x, y] = key.split(',').map(Number);
+                tiles.push({ x: originX + (x + 0.5) * tileSize, y: originY + (y + 0.5) * tileSize, name: TILE_LOOKUP[name] || name });
+            }
             progress(1, 'Done!');
-            return cityTiles;
+            return { grid: cityTiles, layout: { originX, originY, tileSize, tiles } };
         });
     }
 
@@ -463,7 +471,7 @@
      */
     function processCityImage(cv, photo, templates, onProgress) {
         const progress = onProgress || (() => {});
-        const oriented = orientCity(cv, photo, (r, m) => progress(r * 0.5, m));
+        const { oriented } = orientCity(cv, photo, (r, m) => progress(r * 0.5, m));
         const matcher = createTileMatcher(cv, oriented);
         const candidates = [];
         try {
@@ -474,7 +482,7 @@
         } finally {
             matcher.delete();
         }
-        return assembleCity(cv, oriented, templates, candidates, (r, m) => progress(0.8 + r * 0.2, m));
+        return assembleCity(cv, oriented, templates, candidates, (r, m) => progress(0.8 + r * 0.2, m)).grid;
     }
 
     function emptyCity() {
@@ -482,7 +490,7 @@
     }
 
     return {
-        processCityImage, orientCity, createTileMatcher, assembleCity,
+        citySizes, processCityImage, orientCity, createTileMatcher, assembleCity,
         templatePaths, emptyCity, dbscanMinSamples1,
         FIRST_PASS, TILE_LOOKUP,
     };

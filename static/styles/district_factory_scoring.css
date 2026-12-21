@@ -28,7 +28,7 @@
     height: 25px;
     background-color: transparent;
     /* This icon was from: https://icons8.com/icons/set/down-arrow--static--middle-gray */
-    background-image: url('/static/icons/icons8-down-arrow-50.png'); /* Gray arrow icon */
+    background-image: url('../icons/icons8-down-arrow-50.png'); /* Gray arrow icon */
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;

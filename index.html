@@ -5,25 +5,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title> Between Two Cities Scorer </title>
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles/index.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles/district_factory_scoring.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles/city_layout.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles/score_breakdown.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles/footer.css') }}">
-    <script src="{{ url_for('static', filename='scripts/index.js') }}"></script>
-    <script src="{{ url_for('static', filename='scripts/score.js') }}"></script>
+    <link rel="stylesheet" href="static/styles/index.css">
+    <link rel="stylesheet" href="static/styles/district_factory_scoring.css">
+    <link rel="stylesheet" href="static/styles/city_layout.css">
+    <link rel="stylesheet" href="static/styles/score_breakdown.css">
+    <link rel="stylesheet" href="static/styles/footer.css">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#3498db">
+    <script src="static/scripts/recognition.js" defer></script>
+    <script src="static/scripts/recognizer.js" defer></script>
+    <script src="static/scripts/visualizer.js" defer></script>
+    <script src="static/scripts/score.js" defer></script>
+    <script src="static/scripts/index.js" defer></script>
 
 </head>
 <body>
 
-    <!-- City Tile Layout for JS -->
-    <input type="hidden" id="city-tiles", name="city-tiles" value="{{ city_tiles }}">
-    <input type="hidden" id="scored", name="scored" value="{{ scored }}">
-
     <div id="page-container">
 
         <div id="loader-background">
-            <div id="loader" class="loader"></div>
+            <div id="loader" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <canvas id="loader-canvas" hidden></canvas>
+                <p id="loader-message">Loading...</p>
+                <div id="loader-track"><div id="loader-bar"></div></div>
+                <p id="loader-percent">0%</p>
+            </div>
         </div>
 
         <div id="district-selection">
@@ -61,15 +67,16 @@
         </div>
 
         <div id="image-upload">
-            <form id="image-form" method="POST" enctype="multipart/form-data" action="/Calculator">
+            <form id="image-form">
                 <label id="image-input-label" for="image-input">  </label>
-                <input id="image-input" type="file" name="image" accept="image/*" capture="environment" id="imageInput">
+                <input id="image-input" type="file" name="image" accept="image/*" capture="environment">
                 <button id="image-submit" type="submit">Score City</button>
                 <button id="manual-mode" type="submit">Enter City Manually</button>
             </form>
         </div>
 
         <div id="score-area">
+            <p id="recognition-error" hidden></p>
             <div>
                 <h1 id="total-score-heading">  </h1>
             </div>
@@ -91,31 +98,31 @@
                         <td id="district3-score"></td>
                     </tr>
                     <tr>
-                        <td> <img src="/static/icons/factory_icon.png"> </td>
+                        <td> <img src="static/icons/factory_icon.png"> </td>
                         <td id="factory-score">  </td>
                     </tr>
                     <tr>
-                        <td> <img src="/static/icons/shop_icon.png"> </td>
+                        <td> <img src="static/icons/shop_icon.png"> </td>
                         <td id="shop-score">  </td>
                     </tr>
                     <tr>
-                        <td> <img src="/static/icons/park_icon.png"> </td>
+                        <td> <img src="static/icons/park_icon.png"> </td>
                         <td id="park-score">  </td>
                     </tr>
                     <tr>
-                        <td> <img src="/static/icons/tavern_icon.png"> </td>
+                        <td> <img src="static/icons/tavern_icon.png"> </td>
                         <td id="tavern-score">  </td>
                     </tr>
                     <tr>
-                        <td> <img src="/static/icons/office_icon.png"> </td>
+                        <td> <img src="static/icons/office_icon.png"> </td>
                         <td id="office-score">  </td>
                     </tr>
                     <tr>
-                        <td> <img src="/static/icons/house_icon.png"> </td>
+                        <td> <img src="static/icons/house_icon.png"> </td>
                         <td id="house-score">  </td>
                     </tr>
                     <tr>
-                        <td> <img src="/static/icons/civic_icon.png"> </td>
+                        <td> <img src="static/icons/civic_icon.png"> </td>
                         <td id="civic-score">  </td>
                     </tr>
                     <tr>
@@ -126,18 +133,16 @@
             </div>
         </div>
 
-        {% if scored %}
-            <div id="back-btn">
-                <a id="back-link" href="/Calculator"> Go Back </a>
-            </div>
-        {% endif %}
+        <div id="back-btn" hidden>
+            <a id="back-link" href="./"> Go Back </a>
+        </div>
 
         <div id="tavern-modal">
             <div id="tavern-selection">
-                <label> <input type="radio" name="tavern" id="restaurant" value="restaurant"> <img class="tavern-select-img" src="/static/icons/icons8-restaurant-100.png" height="45px"> </label> <br>
-                <label> <input type="radio" name="tavern" id="inn" value="inn"> <img class="tavern-select-img" src="/static/icons/icons8-bed-96.png" height="45px"> </label> <br>
-                <label> <input type="radio" name="tavern" id="bar" value="bar"> <img class="tavern-select-img" src="/static/icons/icons8-beer-mug-64.png" height="45px"> </label> <br>
-                <label> <input type="radio" name="tavern" id="music" value="music"> <img class="tavern-select-img" src="/static/icons/icons8-music-note-96.png" height="45px"> </label> <br>
+                <label> <input type="radio" name="tavern" id="restaurant" value="restaurant"> <img class="tavern-select-img" src="static/icons/icons8-restaurant-100.png" height="45px"> </label> <br>
+                <label> <input type="radio" name="tavern" id="inn" value="inn"> <img class="tavern-select-img" src="static/icons/icons8-bed-96.png" height="45px"> </label> <br>
+                <label> <input type="radio" name="tavern" id="bar" value="bar"> <img class="tavern-select-img" src="static/icons/icons8-beer-mug-64.png" height="45px"> </label> <br>
+                <label> <input type="radio" name="tavern" id="music" value="music"> <img class="tavern-select-img" src="static/icons/icons8-music-note-96.png" height="45px"> </label> <br>
             </div>
         </div>
 
@@ -180,8 +185,8 @@
 
         <div id="bridge-modal">
             <div id="bridge-selection">
-                <label> <input type="radio" name="bridge" id="horizontal" value="horizontal"> <img class="select-img" src="/static/icons/bridge_horizontal_icon.png" height="45px"> </label> <br>
-                <label> <input type="radio" name="bridge" id="vertical" value="vertical"> <img class="select-img" src="/static/icons/bridge_vertical_icon.png" height="45px"> </label> <br>
+                <label> <input type="radio" name="bridge" id="horizontal" value="horizontal"> <img class="select-img" src="static/icons/bridge_horizontal_icon.png" height="45px"> </label> <br>
+                <label> <input type="radio" name="bridge" id="vertical" value="vertical"> <img class="select-img" src="static/icons/bridge_vertical_icon.png" height="45px"> </label> <br>
             </div>
         </div>
 

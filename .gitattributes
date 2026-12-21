@@ -1,2 +1,4 @@
 *.png filter=lfs diff=lfs merge=lfs -text
 *.jpg filter=lfs diff=lfs merge=lfs -text
+# Small generated template kept out of LFS so it works without an LFS checkout.
+images/tile_frame.png -filter -diff -merge binary

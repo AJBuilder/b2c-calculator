@@ -169,3 +169,8 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# JavaScript
+node_modules/
+# Copied from node_modules by `npm install`
+static/vendor/

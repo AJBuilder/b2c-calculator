@@ -1,3 +1,8 @@
+/* Elements toggled with the hidden attribute stay hidden even if they set a display. */
+[hidden] {
+    display: none !important;
+}
+
 * {
     margin: 0px;
     padding: 0px;
@@ -27,7 +32,7 @@
     background-color: lightgray;
     border-radius: 20px;
     cursor: pointer;
-    background-image: url('/static/icons/icons8-camera-100.png');
+    background-image: url('../icons/icons8-camera-100.png');
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
@@ -180,22 +185,53 @@
 
 #loader {
     display: none;
-    border: 16px solid #f3f3f3;
-    border-top: 16px solid #3498db;
-    border-radius: 50%;
-    width: 120px;
-    height: 120px;
-    animation: spin 2s linear infinite;
     position: absolute;
     top: 50%;
     left: 50%;
+    transform: translate(-50%, -50%);
+    width: 80vw;
+    max-width: 400px;
+    padding: 20px;
+    border-radius: 10px;
+    background-color: white;
+    text-align: center;
+    font-family: sans-serif;
 }
 
-
-@keyframes spin {
-    0% { transform: translate(-50%, -50%) rotate(0deg); }
-    100% { transform: translate(-50%, -50%) rotate(360deg); }
+#loader-canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 55vh;
+    margin: 0 auto 12px;
+    border-radius: 6px;
 }
+
+#loader-message {
+    margin: 0 0 12px;
+    font-size: 16px;
+}
+
+#loader-track {
+    width: 100%;
+    height: 14px;
+    border-radius: 7px;
+    background-color: #f3f3f3;
+    overflow: hidden;
+}
+
+#loader-bar {
+    width: 0%;
+    height: 100%;
+    background-color: #3498db;
+    transition: width 0.2s ease-out;
+}
+
+#loader-percent {
+    margin: 8px 0 0;
+    font-size: 14px;
+    color: gray;
+}
+
 /* ------------------------------------------------------------------------------------------- */
 
 /* ------------------------------------------------------------------------------------------- */
@@ -225,3 +261,10 @@
 }
 
 /* ------------------------------------------------------------------------------------------- */
+#recognition-error {
+    margin: 10px 20px;
+    padding: 10px;
+    border-radius: 5px;
+    background-color: #fdecea;
+    color: #8a1c13;
+}

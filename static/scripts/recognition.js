@@ -195,7 +195,9 @@
         };
     }
 
-    const PYRAMID_SCALES = linspace(0.8, 1.2, 20).reverse();
+    // Tile sizes searched, relative to the measured tile size. The grid search measures the tile size,
+    // so a narrow range is enough (the old blob crop only guessed it and needed 0.8-1.2 in 20 steps).
+    const PYRAMID_SCALES = linspace(0.9, 1.1, 5).reverse();
     const BLUR_KSIZE = 5;
     const BLUR_SIGMA = 3;
     const FIRST_PASS = [...GENERIC_TILES, ...CIVIC_TILES];

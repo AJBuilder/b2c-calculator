@@ -1,7 +1,7 @@
 /* global Recognizer, CityRecognition, RecognitionView, cityGridImage, showScore */
 const recognizer = new Recognizer();
 let recognitionView = null;
-const RESULT_HOLD_MS = 1200; // How long the detected tiles stay up before the score screen.
+const RESULT_HOLD_MS = 500; // How long the detected tiles stay up before the score screen.
 
 window.addEventListener("DOMContentLoaded", () => {
 

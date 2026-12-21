@@ -105,38 +105,6 @@
     }
 
     /**
-     * DBSCAN with min_samples=1 (as used by the Python version): every point is a core point,
-     * so clusters are the connected components of the "distance <= eps" graph.
-     * Labels are numbered in order of first appearance.
-     */
-    function dbscanMinSamples1(points, eps) {
-        const n = points.length;
-        const labels = new Int32Array(n).fill(-1);
-        const eps2 = eps * eps;
-        let next = 0;
-        const stack = [];
-        for (let i = 0; i < n; i++) {
-            if (labels[i] !== -1) continue;
-            labels[i] = next;
-            stack.push(i);
-            while (stack.length) {
-                const p = stack.pop();
-                const [px, py] = points[p];
-                for (let q = 0; q < n; q++) {
-                    if (labels[q] !== -1) continue;
-                    const dx = points[q][0] - px, dy = points[q][1] - py;
-                    if (dx * dx + dy * dy <= eps2) {
-                        labels[q] = next;
-                        stack.push(q);
-                    }
-                }
-            }
-            next++;
-        }
-        return labels;
-    }
-
-    /**
      * Run fn with a tracker for OpenCV objects. Everything tracked is freed when fn returns
      * (WASM memory is not garbage collected).
      */
@@ -192,12 +160,15 @@
             tileSize,
             tileTemplateSize: Math.trunc(tileSize * 0.85), // The template has no border.
             landscapeSize: tileSize * 3,
+            // Top-left corner of the 5x5 grid (the margin), the same on both axes.
+            origin: Math.round((oriented.width - 5 * tileSize) / 2),
         };
     }
 
     // Tile sizes searched, relative to the measured tile size. The grid search measures the tile size,
     // so a narrow range is enough (the old blob crop only guessed it and needed 0.8-1.2 in 20 steps).
     const PYRAMID_SCALES = linspace(0.9, 1.1, 5).reverse();
+    const SQUARE_SLACK = 0.15; // How far (in tiles) a tile may sit from its grid square's centre.
     const BLUR_KSIZE = 5;
     const BLUR_SIGMA = 3;
     const FIRST_PASS = [...GENERIC_TILES, ...CIVIC_TILES];
@@ -483,7 +454,12 @@
         }
 
         return {
-            /** Template-match one tile type. @returns [[x, y], score, name][] */
+            /**
+             * Template-match one tile type in each of the 25 grid squares (searching only around
+             * each square, not the whole city).
+             * @returns [[x, y], score, name, square][]: the best match in each square that scores
+             *          at least the type's threshold; square = row * 5 + column.
+             */
             match(tileName, templateImage) {
                 return withMats(cv, (h) => {
                     const blurredTemplate = h.mat();
@@ -494,24 +470,32 @@
                     const res = h.mat();
                     const candidates = [];
 
-                    for (const [scale, level] of levels) {
-                        if (level.rows < template.rows || level.cols < template.cols) continue;
-                        cv.matchTemplate(level, template, res, cv.TM_CCOEFF_NORMED);
-                        const data = res.data32F;
-                        const rows = res.rows, cols = res.cols;
-                        for (let y = 0; y < rows; y++) {
-                            const rowOffset = y * cols;
-                            for (let x = 0; x < cols; x++) {
-                                if (!(data[rowOffset + x] >= threshold)) continue;
-                                // The Python version looked up the score as res[x, y] (clipped),
-                                // i.e. with the axes swapped. Kept for identical results.
-                                const value = data[Math.min(x, rows - 1) * cols + Math.min(y, cols - 1)];
-                                // Back to 1.0 scale, then shift to the tile centre.
-                                const lx = Math.min(Math.max(Math.trunc(x / scale + sizes.tileTemplateSize / 2), 0), oriented.height - 1);
-                                const ly = Math.min(Math.max(Math.trunc(y / scale + sizes.tileTemplateSize / 2), 0), oriented.width - 1);
-                                candidates.push([[lx, ly], value, tileName]);
+                    for (let square = 0; square < 25; square++) {
+                        const col = square % 5, row = Math.floor(square / 5);
+                        let best = null;
+                        for (const [scale, level] of levels) {
+                            // The square's centre at this scale, with room for the template plus some slack
+                            // for tiles that sit a little out of line.
+                            const cx = (sizes.origin + (col + 0.5) * sizes.tileSize) * scale;
+                            const cy = (sizes.origin + (row + 0.5) * sizes.tileSize) * scale;
+                            const reach = template.cols / 2 + SQUARE_SLACK * sizes.tileSize * scale;
+                            const x0 = Math.max(0, Math.round(cx - reach)), y0 = Math.max(0, Math.round(cy - reach));
+                            const x1 = Math.min(level.cols, Math.round(cx + reach)), y1 = Math.min(level.rows, Math.round(cy + reach));
+                            if (x1 - x0 < template.cols || y1 - y0 < template.rows) continue;
+                            const region = level.roi(new cv.Rect(x0, y0, x1 - x0, y1 - y0));
+                            cv.matchTemplate(region, template, res, cv.TM_CCOEFF_NORMED);
+                            region.delete();
+                            const { maxVal, maxLoc } = cv.minMaxLoc(res);
+                            if (!best || maxVal > best.score) {
+                                // Back to 1.0 scale, at the template's centre.
+                                best = {
+                                    score: maxVal,
+                                    x: Math.round((x0 + maxLoc.x + template.cols / 2) / scale),
+                                    y: Math.round((y0 + maxLoc.y + template.rows / 2) / scale),
+                                };
                             }
                         }
+                        if (best && best.score >= threshold) candidates.push([[best.x, best.y], best.score, tileName, square]);
                     }
                     return candidates;
                 });
@@ -523,7 +507,7 @@
     }
 
     /**
-     * Stage 3: match the landscape, cluster all candidates onto a grid and identify the
+     * Stage 3: match the landscape, put the best match in each grid square and identify the
      * specific taverns.
      * @param tileCandidates  Output of match() for each of FIRST_PASS, concatenated in order.
      * @returns {grid, layout}: the 5x5 array (rows of columns) of tile strings as score.js expects,
@@ -533,7 +517,7 @@
     function assembleCity(cv, oriented, templates, tileCandidates, onProgress) {
         const progress = onProgress || (() => {});
         return withMats(cv, (h) => {
-            const { tileSize, tileTemplateSize, landscapeSize } = citySizes(oriented);
+            const { tileSize, tileTemplateSize, landscapeSize, origin } = citySizes(oriented);
             const foundTiles = h.loadRGB(oriented);
             const candidates = tileCandidates.slice();
 
@@ -559,10 +543,10 @@
                 if (maxVal > 0.4) {
                     for (const [name, locations] of Object.entries(landTiles)) {
                         for (const [rx, ry] of locations) {
-                            candidates.push([[
-                                Math.trunc(rx * tileSize + tileSize / 2) + maxLoc.x,
-                                Math.trunc(ry * tileSize + tileSize / 2) + maxLoc.y,
-                            ], maxVal, name]);
+                            const x = Math.trunc(rx * tileSize + tileSize / 2) + maxLoc.x;
+                            const y = Math.trunc(ry * tileSize + tileSize / 2) + maxLoc.y;
+                            const col = Math.floor((x - origin) / tileSize), row = Math.floor((y - origin) / tileSize);
+                            if (col >= 0 && col < 5 && row >= 0 && row < 5) candidates.push([[x, y], maxVal, name, row * 5 + col]);
                         }
                     }
                     break;
@@ -571,24 +555,17 @@
 
             if (candidates.length === 0) throw new Error('Could not recognise any tiles in the photo.');
 
-            ///// Cluster /////
-            progress(0.5, 'Assembling grid...');
-            const labels = dbscanMinSamples1(candidates.map(c => c[0]), tileSize / 3);
-            const bestInCluster = new Map(); // Insertion order = first appearance, like the Python dict.
-            candidates.forEach((c, i) => {
-                const best = bestInCluster.get(labels[i]);
-                if (best === undefined || best[1] < c[1]) bestInCluster.set(labels[i], c);
-            });
-            const identified = [...bestInCluster.values()].map(([loc, , name]) => [loc, name]);
-
             ///// Assemble grid /////
-            const half = Math.trunc(tileSize / 2);
-            const originX = Math.min(...identified.map(([loc]) => loc[0])) - half;
-            const originY = Math.min(...identified.map(([loc]) => loc[1])) - half;
-            const grid = new Map(); // "x,y" -> name
-            for (const [[x, y], name] of identified) {
-                grid.set(`${Math.floor((x - originX) / tileSize)},${Math.floor((y - originY) / tileSize)}`, name);
+            // Each square gets the type that matched it best (landscape squares get the landscape).
+            progress(0.5, 'Assembling grid...');
+            const bestInSquare = new Map();
+            for (const c of candidates) {
+                const best = bestInSquare.get(c[3]);
+                if (!best || best[1] < c[1]) bestInSquare.set(c[3], c);
             }
+            const originX = origin, originY = origin;
+            const grid = new Map(); // "x,y" -> name
+            for (const [square, [, , name]] of bestInSquare) grid.set(`${square % 5},${Math.floor(square / 5)}`, name);
 
             ///// Identify specific taverns /////
             progress(0.7, 'Identifying specific taverns...');
@@ -682,7 +659,7 @@
 
     return {
         citySizes, processCityImage, orientCity, createTileMatcher, assembleCity,
-        templatePaths, emptyCity, dbscanMinSamples1,
+        templatePaths, emptyCity,
         FIRST_PASS, TILE_LOOKUP,
     };
 }));

@@ -10,13 +10,18 @@
     <link rel="stylesheet" href="static/styles/city_layout.css">
     <link rel="stylesheet" href="static/styles/score_breakdown.css">
     <link rel="stylesheet" href="static/styles/footer.css">
+    <link rel="stylesheet" href="static/styles/pwa.css">
     <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="static/icons/app/icon-192.png">
+    <link rel="apple-touch-icon" href="static/icons/app/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="B2C Scorer">
     <meta name="theme-color" content="#3498db">
     <script src="static/scripts/recognition.js" defer></script>
     <script src="static/scripts/recognizer.js" defer></script>
     <script src="static/scripts/visualizer.js" defer></script>
     <script src="static/scripts/score.js" defer></script>
     <script src="static/scripts/index.js" defer></script>
+    <script src="static/scripts/pwa.js" defer></script>
 
 </head>
 <body>
@@ -73,6 +78,13 @@
                 <button id="image-submit" type="submit">Score City</button>
                 <button id="manual-mode" type="submit">Enter City Manually</button>
             </form>
+            <button id="install-app" type="button" hidden>Install App</button>
+            <p id="install-hint-ios" hidden>To install this app, tap Share, then "Add to Home Screen".</p>
+            <!-- Inside the photo view, so an update is never offered in the middle of scoring. -->
+            <div id="update-banner" role="status" hidden>
+                <span>A new version is ready.</span>
+                <button id="apply-update" type="button">Update</button>
+            </div>
         </div>
 
         <div id="score-area">
@@ -192,6 +204,7 @@
 
         <div id="footer">
             <p>Icons By <a target="_blank" href="https://icons8.com">Icons8</a> </p>
+            <p><span id="app-status" role="status"></span> <button id="check-updates" type="button" hidden>Check for updates</button></p>
         </div>
     
     </div>

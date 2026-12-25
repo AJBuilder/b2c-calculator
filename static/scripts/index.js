@@ -105,10 +105,3 @@ function updateLoader(ratio, message){
     document.getElementById('loader-percent').textContent = `${percent}%`;
     document.getElementById('loader').setAttribute('aria-valuenow', percent);
 }
-
-// Cache the app on the device for fast repeat visits and offline use.
-if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    window.addEventListener("load", () => {
-        navigator.serviceWorker.register("sw.js").catch(err => console.warn("Service worker not registered:", err));
-    });
-}

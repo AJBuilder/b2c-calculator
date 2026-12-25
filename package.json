@@ -6,7 +6,9 @@
   "scripts": {
     "postinstall": "node -e \"require('fs').mkdirSync('static/vendor',{recursive:true});require('fs').copyFileSync(require.resolve('@techstark/opencv-js/dist/opencv.js'),'static/vendor/opencv.js')\"",
     "test": "node tests/recognition.test.js",
-    "start": "npx --yes http-server -c-1 -p 8000 ."
+    "start": "npx --yes http-server -c-1 -p 8000 .",
+    "build": "node tools/build-site.js",
+    "preview": "npm run build && npx --yes http-server -c-1 -p 8000 _site"
   },
   "dependencies": {
     "@techstark/opencv-js": "5.0.0-release.1"

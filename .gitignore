@@ -174,3 +174,5 @@ cython_debug/
 node_modules/
 # Copied from node_modules by `npm install`
 static/vendor/
+# Built by `npm run build`
+_site/

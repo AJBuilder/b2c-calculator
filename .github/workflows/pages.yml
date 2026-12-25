@@ -28,10 +28,7 @@ jobs:
       - run: npm ci # Also copies OpenCV.js into static/vendor/.
       - run: npm test
       - name: Assemble site
-        run: |
-          mkdir _site
-          cp -r index.html sw.js manifest.webmanifest static images _site/
-          rm -f _site/images/city1.png # Sample photo for tests only.
+        run: npm run build # Writes _site/.
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

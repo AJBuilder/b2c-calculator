@@ -19,6 +19,13 @@
     margin-top: 20px;
     height: 100%;
     width: 100%;
+    /* Height left for the camera button/photo, so the start screen fits without scrolling: the screen minus
+       everything else on it (370px), and 70px spare because an installed Android app can report a height
+       that includes the system bars. */
+    --photo-room: calc(100svh - 440px);
+}
+#image-upload:has(#install-app:not([hidden]), #install-hint-ios:not([hidden])) {
+    --photo-room: calc(100svh - 485px);
 }
 #image-input {
     display: none;
@@ -27,8 +34,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 300px;
-    width: 325px; 
+    height: clamp(80px, var(--photo-room), 300px);
+    width: 325px;
+    max-width: 90vw;
     background-color: lightgray;
     border-radius: 20px;
     cursor: pointer;
@@ -36,6 +44,11 @@
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
+}
+#image-input-label.has-photo {
+    height: clamp(80px, var(--photo-room), 90vw);
+    width: clamp(80px, var(--photo-room), 90vw);
+    background-image: none;
 }
 #image-input-label img {
     width: 100%;
@@ -51,8 +64,6 @@
     width: 100%; 
 }
 #image-submit {
-    margin-top: 15px;
-    margin-bottom: 20px;
     padding: 10px 20px;
     font-size: 16px;
     background-color: gray;
@@ -60,16 +71,38 @@
     border: none;
     border-radius: 5px;
     cursor: pointer;
-    margin: 30px;
+    margin: 20px;
     border-bottom: 1px solid #aaa;
 }
 #manual-mode {
-    margin: 40px;
+    margin: 20px;
     color: white;
     background-color: blue;
     border-radius: 5px;
     border: none;
     padding: 5px;
+}
+
+/* A phone held sideways: the buttons go beside the photo. */
+@media (orientation: landscape) and (max-height: 500px) {
+    #image-upload, #image-upload:has(#install-app:not([hidden]), #install-hint-ios:not([hidden])) {
+        flex-direction: row;
+        margin-top: 10px;
+        --photo-room: calc(100svh - 250px);
+    }
+    #image-form {
+        flex-direction: row;
+        width: auto;
+    }
+    #image-input-label {
+        width: 180px;
+    }
+    #image-submit, #manual-mode {
+        margin: 10px;
+    }
+    #install-hint-ios {
+        max-width: 160px;
+    }
 }
 /* ------------------------------------------------------------------------------------------- */
 

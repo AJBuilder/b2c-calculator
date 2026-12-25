@@ -36,9 +36,7 @@ window.addEventListener("DOMContentLoaded", () => {
             photo.onload = photo.onerror = () => URL.revokeObjectURL(photo.src);
             photo.src = URL.createObjectURL(file);
             const imageLabel = document.getElementById("image-input-label");
-            imageLabel.style.backgroundImage = "none"; // Remove the camera icon
-            imageLabel.style.height = "90vw"; // Resize the photo to be bigger than the camera icon was
-            imageLabel.style.width = "90vw";
+            imageLabel.classList.add("has-photo"); // Replaces the camera icon with a bigger photo.
             imageLabel.replaceChildren(photo);
             document.getElementById("image-submit").style.backgroundColor = "red";
         }

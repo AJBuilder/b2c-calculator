@@ -3,8 +3,9 @@
  * pool of Web Workers (recognition-worker.js), reporting progress as it goes.
  *
  *   const recognizer = new Recognizer();
- *   recognizer.start();                       // Call early: loads OpenCV.js in the background.
+ *   recognizer.start();                       // Loads OpenCV.js in the background (uses hundreds of MB).
  *   const { grid, oriented, layout } = await recognizer.recognize(file, onProgress, onStep);
+ *   recognizer.stop();                        // Frees all of that; start() or recognize() loads it again.
  */
 /* global CityRecognition */
 (function () {
@@ -74,25 +75,44 @@
             const cores = navigator.hardwareConcurrency || 2;
             this.workerCount = workerCount || Math.max(1, Math.min(4, cores - 1));
             this.ready = null;
+            this.workers = [];
             this.nextId = 1;
         }
 
         /** Start loading OpenCV.js and the templates. Safe to call more than once. */
         start() {
             if (!this.ready) {
-                this.ready = this._init();
-                this.ready.catch(() => { this.ready = null; }); // Allow a retry.
+                const abort = this.abort = new AbortController();
+                this.ready = this._init(abort.signal);
+                this.ready.catch(() => { if (this.abort === abort) this.stop(); }); // Allow a retry.
             }
             return this.ready;
         }
 
-        async _init() {
+        /** Free the workers and their copies of OpenCV.js. Don't call while recognize() is running. */
+        stop() {
+            if (this.abort) this.abort.abort();
+            this.abort = null;
+            this.ready = null;
+            for (const worker of this.workers) worker.terminate();
+            this.workers = [];
+        }
+
+        async _init(signal) {
             if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') {
                 throw new Error('This browser cannot run the photo recognizer. Try entering the city manually.');
             }
             const [url, templates] = await Promise.all([openCvUrl(), loadTemplates()]);
-            this.workers = await Promise.all(Array.from({ length: this.workerCount }, () => new Promise((resolve, reject) => {
+            const freeUrl = () => URL.revokeObjectURL(url);
+            if (signal.aborted) {
+                freeUrl();
+                throw new Error('The recognizer was stopped.');
+            }
+            signal.addEventListener('abort', freeUrl);
+            await Promise.all(Array.from({ length: this.workerCount }, () => new Promise((resolve, reject) => {
                 const worker = new Worker(WORKER_URL);
+                this.workers.push(worker);
+                signal.addEventListener('abort', () => reject(new Error('The recognizer was stopped.')));
                 worker.onmessage = (event) => {
                     if (event.data.type === 'ready') resolve(worker);
                     else if (event.data.type === 'error') reject(new Error(event.data.message));
@@ -100,6 +120,7 @@
                 worker.onerror = (event) => reject(new Error(event.message || 'Could not start the recognizer.'));
                 worker.postMessage({ type: 'init', opencvUrl: url, opencvFallbackUrl: new URL(OPENCV_URL, document.baseURI).href, templates });
             })));
+            freeUrl(); // Every worker has loaded it.
         }
 
         /** Send one message to a worker and wait for the reply of the given type. */

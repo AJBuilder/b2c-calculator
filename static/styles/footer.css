@@ -1,9 +1,14 @@
 /* ------------------------------------------------------------------------------------------- */
 /* Footer */
+#page-container {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+}
+
 #footer {
     position: relative;
-    margin-top: 80px;
-    padding-top: 80px;
-    bottom: 0%;
+    margin-top: auto; /* Sits at the bottom of the screen, or below longer content. */
+    padding-top: 20px;
 }
 /* ------------------------------------------------------------------------------------------- */

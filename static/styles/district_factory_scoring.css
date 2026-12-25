@@ -9,6 +9,7 @@
     color: gray;
     padding: 7px 5px;
     width: 100%;
+    box-sizing: border-box; /* Or the padding makes the page wider than the screen. */
     font-size: 100%;
     text-align: left;
 }

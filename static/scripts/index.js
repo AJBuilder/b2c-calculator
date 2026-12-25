@@ -21,24 +21,26 @@ window.addEventListener("DOMContentLoaded", () => {
 
     const imageInput = document.getElementById("image-input");
 
-    // Start loading the recognizer (OpenCV.js) while the photo is being taken.
-    imageInput.addEventListener("click", () => recognizer.start().catch(() => {}));
+    // Tapping the input opens the camera app, and Android closes the browser behind it if memory runs short,
+    // which loses the photo. So hold as little as possible until the photo is back: the recognizer
+    // needs hundreds of MB, and may already be loaded if this is a retake.
+    imageInput.addEventListener("click", () => recognizer.stop());
 
     // Display Image after taken
     imageInput.addEventListener("change", function(event) {
         const file = event.target.files[0]; // Get the uploaded file
         if (file) {
             recognizer.start().catch(() => {});
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const imageLabel = document.getElementById("image-input-label");
-                imageLabel.style.backgroundImage = "none"; // Remove the camera icon
-                imageLabel.style.height = "90vw"; // Resize the photo to be bigger than the camera icon was
-                imageLabel.style.width = "90vw";
-                imageLabel.innerHTML = `<img src="${e.target.result}" alt="Uploaded Image">`;
-                document.getElementById("image-submit").style.backgroundColor = "red";
-            };
-            reader.readAsDataURL(file);
+            const photo = new Image();
+            photo.alt = "Uploaded Image";
+            photo.onload = photo.onerror = () => URL.revokeObjectURL(photo.src);
+            photo.src = URL.createObjectURL(file);
+            const imageLabel = document.getElementById("image-input-label");
+            imageLabel.style.backgroundImage = "none"; // Remove the camera icon
+            imageLabel.style.height = "90vw"; // Resize the photo to be bigger than the camera icon was
+            imageLabel.style.width = "90vw";
+            imageLabel.replaceChildren(photo);
+            document.getElementById("image-submit").style.backgroundColor = "red";
         }
     });
 
@@ -61,6 +63,7 @@ window.addEventListener("DOMContentLoaded", () => {
             showScoreArea(CityRecognition.emptyCity(),
                 `${err.message} Fill in the city by tapping the tiles below, or go back and try another photo.`);
         } finally {
+            recognizer.stop(); // The score screen doesn't need it.
             hideLoader();
         }
     });

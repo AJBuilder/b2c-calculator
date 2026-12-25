@@ -1,14 +1,8 @@
 /* ------------------------------------------------------------------------------------------- */
 /* Footer */
-#page-container {
-    display: flex;
-    flex-direction: column;
-    min-height: 100dvh;
-}
-
+/* Follows the content rather than being pinned to the bottom of the screen: the height that an installed
+   Android app reports for the screen can include the system bars, which would push this out of view. */
 #footer {
-    position: relative;
-    margin-top: auto; /* Sits at the bottom of the screen, or below longer content. */
-    padding-top: 20px;
+    padding-top: 40px;
 }
 /* ------------------------------------------------------------------------------------------- */

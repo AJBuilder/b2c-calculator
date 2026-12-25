@@ -1,0 +1,56 @@
+/* ------------------------------------------------------------------------------------------- */
+/* Installing and updating the app */
+#install-app {
+    padding: 10px 20px;
+    font-size: 16px;
+    background-color: #3498db;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+#install-hint-ios {
+    margin: 0 20px;
+    color: #555;
+    text-align: center;
+}
+
+#update-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    max-width: 400px;
+    margin: 0 auto;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background-color: #333;
+    color: white;
+    z-index: 5;
+}
+
+#apply-update {
+    padding: 8px 16px;
+    font-size: 16px;
+    background-color: #3498db;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+#check-updates {
+    padding: 8px 0;
+    font-size: inherit;
+    background: none;
+    color: #1a6fa8;
+    border: none;
+    text-decoration: underline;
+    cursor: pointer;
+}
+/* ------------------------------------------------------------------------------------------- */

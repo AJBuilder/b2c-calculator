@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Two skylines. The art stays within the central 80% circle, which Android may crop to. -->
+  <rect width="512" height="512" fill="#3498db"/>
+  <g fill="#ffffff">
+    <path d="M116 356V236h52v120zM176 356V160l30-26 30 26v196z"/>
+  </g>
+  <g fill="#ffd45e">
+    <path d="M276 356V196h56v160zM340 356V256l28-24 28 24v100z"/>
+  </g>
+  <rect x="104" y="356" width="304" height="16" rx="8" fill="#1f5f8b"/>
+  <g fill="#3498db">
+    <path d="M132 258h20v20h-20zM132 296h20v20h-20zM196 178h20v20h-20zM196 216h20v20h-20zM196 254h20v20h-20zM196 292h20v20h-20z"/>
+  </g>
+  <g fill="#1f5f8b">
+    <path d="M294 218h20v20h-20zM294 256h20v20h-20zM294 294h20v20h-20zM358 270h20v20h-20zM358 308h20v20h-20z"/>
+  </g>
+</svg>

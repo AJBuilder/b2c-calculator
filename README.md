@@ -8,6 +8,7 @@ on the device in the browser (OpenCV.js in Web Workers), so the site is fully st
 ```sh
 npm install   # installs OpenCV.js and copies it to static/vendor/
 npm start     # serves the site at http://localhost:8000
+npm run preview  # builds the site as deployed (with offline support) and serves it at the same address
 npm test      # runs the recognizer under Node on images/city1.png
 ```
 `node tests/recognition.test.js path/to/photo.jpg` prints the grid recognised from any photo.
@@ -22,7 +23,11 @@ The tile template images are stored in Git LFS (`git lfs pull`).
 - `static/scripts/recognizer.js` decodes the images and splits the work over a pool of
   `recognition-worker.js` Web Workers, reporting progress.
 - `static/scripts/score.js` scores the grid; tiles can be corrected by hand.
-- `sw.js` caches the app (including the ~13 MB OpenCV.js) for fast repeat visits and offline use.
+- `sw.js` saves the whole app (including the ~13 MB OpenCV.js) on the device on the first visit, so it can be
+  installed and works offline. `tools/build-site.js` writes the hash of every file into it, so each deployment
+  that changes the site is picked up as an update.
+- `static/scripts/pwa.js` offers to install the app, checks for updates when the app is opened or returned to,
+  and switches to a new version when the user taps Update.
 
 ## Deployment
 `.github/workflows/pages.yml` publishes the site to GitHub Pages on every push to `main`.
